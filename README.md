@@ -36,6 +36,7 @@ The **Labor** button in the main window opens a calculator that answers "what is
 - Time: the walk to the next activity belongs to it; after 10 minutes without labor the clock stops (AFK).
 - **Every field is editable**: name, LP, gold +/- (e.g. a trade pack paid 6–8 hours later) and, per item, count (0 removes the row) and price of one piece — `0.04`, `0,04`, `4s`, `1g 20s`, `-47`. One **Save** applies them. Saved records open with **Edit**.
 - **Prices**: your own (set) → market → average of your own auction deals. **Market prices** come from [sermeatball.com](https://sermeatball.com) (7-day auction averages; the regrade panel uses the latest price): double-click `update-prices.cmd` in the addon folder, then press **Market** in the window. Addons cannot go online, so the download runs outside the game.
+- **Action counts** (1.11.1): every record and row shows how many actions it holds — `Commerce  22 packs: Rokhala Aged Cheese x22` (packs turned in, named from the "Sold an item.[pack]" line), `Alchemy  140 geodes`, `Logging  35 trees`, `Logging (bundle)  12 stumps`, `Larceny (open)  8 opened`, `Alchemy (use)  40 uses`, `Fishing  15 fish`, crafts. Loot tasks 39/40 are named `(use)`, 41 `(open)` (older records are renamed).
 - **Views**: best gold per LP, newest, **by activity** (all records of one activity summed; **Items** shows how many of each item one action and 100 LP bring — shards and points per geode).
 - **Don't track** switches off junk activities (one or two random actions) for good; **Track again** undoes it.
 - **Split: auto / manual** — in manual one record runs until **New record**. **Tracking ON/OFF** pauses, **Discard** drops the running record.
@@ -100,6 +101,7 @@ Moved here from Raid & Fish Tools (now Raid Tools 1.4.0); based on Fish Track Re
 - Оплата паков по почте (золото, Charcoal / Dragon Essence Stabilizer) сама дописывается в последнюю запись с паками.
 - Все поля правятся: имя, ОР, Gold +/- (например оплата паков), количество и цена штуки (`4s`, `0.04`, `1g 20s`) — и одна кнопка **Save**.
 - Цены: своя → рынок с sermeatball.com (`update-prices.cmd` в папке аддона, затем кнопка **Market**) → средняя ваших сделок.
+- **Счётчик действий** (1.11.1): в записи видно, сколько сдано паков (с названиями: `Commerce  22 packs: Rokhala Aged Cheese x22`), открыто жеод (`geodes`), срублено деревьев (`trees`), пеньков (`stumps`), открыто кошельков (`opened`), использований (`uses`), рыб (`fish`), крафтов (`crafts`).
 - **View**: лучшие за 1 ОР / новые / по занятиям; **Items** — сколько предметов в среднем за действие и за 100 ОР.
 - **Don't track** — отключить мусорное занятие, **Track again** — вернуть.
 

@@ -4,7 +4,7 @@ local addon = {
     name = "Auction Income",
     author = "Ako/Defou1t",
     desc = "Counts auction income and purchase spending only for the items you choose; labor calculator; fish tracker; regrade costs.",
-    version = "1.11.0"
+    version = "1.11.1"
 }
 
 -- Kept at the Addon root, outside the addon folder, so replacing the addon
@@ -79,7 +79,8 @@ C.AUCTION_UNIT_MAX = 4
 -- Words that mark a system message as a notice that someone bought our item,
 -- and words that mean the player bought, or sold to an NPC. Checked in lower case.
 local SALE_WORDS = {"sold", "bought by", "purchased by"}
-local NOT_SALE_WORDS = {"you bought", "you purchased", "you have bought", "you have purchased", "merchant", "vendor"}
+local NOT_SALE_WORDS = {"you bought", "you purchased", "you have bought", "you have purchased", "merchant", "vendor",
+    "sold an item"}
 -- Words that mark a system message as the player's own purchase.
 local BUY_WORDS = {"you bought", "you purchased", "you have bought", "you have purchased", "purchase complete", "purchased"}
 local NOT_BUY_WORDS = {"bought by", "purchased by"}
@@ -2055,6 +2056,8 @@ end
 local function onSystemText(source, text)
     text = tostring(text or "")
     if text == "" then return end
+    -- "Sold an item.[Rokhala Aged Cheese]": a trade pack turned in.
+    if text:lower():find("sold an item", 1, true) and L.notePack then L.notePack(text) end
     if containsAny(text, BUY_WORDS) and not containsAny(text, NOT_BUY_WORDS) then
         local item = trackedById(state.buyItems, linkId(text)) or trackedByText(state.buyItems, text)
         if item then
@@ -2253,7 +2256,17 @@ L.WINDOW_MS, L.SETTLE_MS, L.VOC_LATE_MS, L.IDLE_MS = 8000, 3000, 90000, 600000
 -- Pack payments: Charcoal Stabilizer, Dragon Essence Stabilizer (by mail).
 L.PACK_VOCATION, L.PAYOUT_ITEMS = "Commerce", {["32103"] = true, ["32106"] = true}
 -- Loot tasks seen in the client; others show as "task N".
-L.TASK_LABELS = {["91"] = "fishing", ["9"] = "loot", ["33"] = "bundle", ["27"] = "craft"}
+L.TASK_LABELS = {["91"] = "fishing", ["9"] = "loot", ["33"] = "bundle", ["27"] = "craft",
+    ["39"] = "use", ["40"] = "use", ["41"] = "open"}
+-- What one labor spend of an activity is, for "22 packs", "140 geodes".
+-- vocation + task first, then the task alone, then the vocation alone.
+L.ACTION_WORDS = {
+    {"Commerce", "", "packs"}, {"Alchemy", "27", "crafts"}, {"Alchemy", "", "geodes"}, {"Alchemy", "9", "geodes"},
+    {"Logging", "33", "stumps"}, {"Logging", "", "trees"}, {"Logging", "9", "trees"},
+    {"Mining", "", "veins"}, {"Mining", "9", "veins"}, {"Larceny", "", "opened"}, {"Fishing", "", "fish"},
+    {"", "91", "fish"}, {"", "41", "opened"}, {"", "39", "uses"}, {"", "40", "uses"}, {"", "27", "crafts"},
+    {"Gathering", "", "harvests"}, {"Farming", "", "harvests"}, {"Husbandry", "", "harvests"},
+}
 L.GEODE_VOCATION, L.CRAFT_TASK = "Alchemy", 27
 -- A pack (water, stumps, trade packs) put on the back leaves the bag
 -- "destroy" task 16 and comes back with task 23: moved, not used or gained.
@@ -2500,7 +2513,7 @@ function L.close(carryGap)
     end
     local stage = {
         name = s.name ~= "" and s.name or (s.activity or "Record"), activity = s.activity, auto = not s.manual,
-        vocation = s.vocation, task = s.task, spends = s.spends,
+        vocation = s.vocation, task = s.task, spends = s.spends, packs = s.packs,
         started = s.started, ended = now().text, seconds = fmt(r.seconds), lp = fmt(r.labor),
         vocations = s.vocations, gained = freeze(s.gained), used = freeze(s.used),
         goldIn = s.goldIn, goldOut = s.goldOut, manualGold = s.manualGold,
@@ -2523,6 +2536,81 @@ function L.activityName(vocation, task, lp)
     if label then return label:sub(1, 1):upper() .. label:sub(2) end
     -- Neither (sport fishing: 18 labor, no vocation, the catch comes later).
     return lp and ("Labor (" .. fmt(lp) .. " LP)") or "Labor"
+end
+
+function L.actionWord(record)
+    local vocation, task = record.vocation or "", record.task or ""
+    for _, rule in ipairs(L.ACTION_WORDS) do
+        if rule[1] == vocation and rule[2] == task then return rule[3] end
+    end
+    -- Using or opening something counts uses whatever the vocation.
+    for _, rule in ipairs(L.ACTION_WORDS) do
+        if rule[1] == "" and rule[2] == task and task ~= "" then return rule[3] end
+    end
+    for _, rule in ipairs(L.ACTION_WORDS) do
+        if rule[1] == vocation and rule[2] == "" and vocation ~= "" then return rule[3] end
+    end
+    return "actions"
+end
+
+-- "22 packs: Rokhala Aged Cheese x22" / "140 geodes" / "" without actions.
+function L.actionsText(record)
+    local count = tonumber(record.spends) or 0
+    if count <= 0 then return "" end
+    local text = fmt(count) .. " " .. L.actionWord(record)
+    local packs = {}
+    for _, entry in ipairs(record.packs or {}) do packs[#packs + 1] = tostring(entry.name) .. " x" .. tostring(entry.count) end
+    if #packs > 0 then text = text .. ": " .. table.concat(packs, ", ") end
+    return text
+end
+
+-- Packs named in "Sold an item.[X]" go, in order, to the Commerce spends
+-- next to them (the spend is settled only after the next one's chat line).
+L.packNotes = {}
+function L.notePack(text)
+    local id = linkId(text)
+    local name = id and L.itemName(id) or text:match("%[([^%]]+)%]")
+    if not name or name == "" then return end
+    local notes = L.packNotes
+    notes[#notes + 1] = {name = clean(name), ms = nowMs()}
+    while #notes > 50 do table.remove(notes, 1) end
+end
+
+function L.takePack(ms)
+    local notes = L.packNotes
+    while notes[1] and notes[1].ms < ms - L.WINDOW_MS do table.remove(notes, 1) end
+    if notes[1] and notes[1].ms <= ms + L.WINDOW_MS then return table.remove(notes, 1).name end
+    return nil
+end
+
+-- 1.11.0 named records of loot tasks 39/40/41 "task N".
+L.RENAMED = {["(task 39)"] = "(use)", ["(task 40)"] = "(use)", ["(task 41)"] = "(open)",
+    ["Task 39"] = "Use", ["Task 40"] = "Use", ["Task 41"] = "Open"}
+function L.renameTasks(name)
+    if type(name) ~= "string" then return name end
+    for old, new in pairs(L.RENAMED) do
+        local from, to = name:find(old, 1, true)
+        if from then return name:sub(1, from - 1) .. new .. name:sub(to + 1) end
+    end
+    return name
+end
+
+function L.migrateTaskNames()
+    local changed = false
+    local function fix(record)
+        if not record then return end
+        for _, key in ipairs({"name", "activity"}) do
+            local new = L.renameTasks(record[key])
+            if new ~= record[key] then record[key], changed = new, true end
+        end
+    end
+    for _, stage in ipairs(state.stages or {}) do fix(stage) end
+    fix(state.session)
+    for index, name in ipairs(state.laborIgnore or {}) do
+        local new = L.renameTasks(name)
+        if new ~= name then state.laborIgnore[index], changed = new, true end
+    end
+    if changed then saveLater() end
 end
 
 -- Does the spend continue the running record? An activity is a vocation
@@ -2698,6 +2786,19 @@ function L.commit(spend)
     if not L.hasTask(s, "lp" .. fmt(spend.lp)) then table.insert(s.tasks, "lp" .. fmt(spend.lp)) end
     s.spends = fmt((tonumber(s.spends) or 0) + 1)
     s.lp = fmt((tonumber(s.lp) or 0) + spend.lp)
+    local packName = spend.vocation == L.PACK_VOCATION and L.takePack(spend.ms)
+    if packName then
+        s.packs = s.packs or {}
+        local found
+        for _, entry in ipairs(s.packs) do
+            if entry.name == packName then found = entry end
+        end
+        if not found then
+            found = {name = packName, count = "0"}
+            table.insert(s.packs, found)
+        end
+        found.count = fmt((tonumber(found.count) or 0) + 1)
+    end
     L.merge(s.gained, spend.gained)
     L.merge(s.used, spend.used)
     -- Gold that dropped with the labor (an opened purse): part of the value.
@@ -2915,6 +3016,21 @@ function L.toggleIgnore()
     L.refresh(true)
 end
 
+function L.mergePacks(group, stage)
+    for _, entry in ipairs(stage.packs or {}) do
+        group.packs = group.packs or {}
+        local found
+        for _, have in ipairs(group.packs) do
+            if have.name == entry.name then found = have end
+        end
+        if not found then
+            found = {name = entry.name, count = "0"}
+            table.insert(group.packs, found)
+        end
+        found.count = fmt((tonumber(found.count) or 0) + (tonumber(entry.count) or 0))
+    end
+end
+
 -- All saved records of one activity summed: items per action and per 100 LP.
 function L.buildGroup(name)
     local group = {group = true, name = name, count = 0, seconds = 0, lp = 0, value = 0, spends = 0,
@@ -2927,6 +3043,8 @@ function L.buildGroup(name)
             group.lp = group.lp + (tonumber(stage.lp) or 0)
             group.value = group.value + (tonumber(stage.value) or 0)
             group.spends = group.spends + (tonumber(stage.spends) or 0)
+            group.vocation, group.task = group.vocation or stage.vocation, group.task or stage.task
+            L.mergePacks(group, stage)
             L.merge(group.gained, stage.gained)
             L.merge(group.used, stage.used)
         end
@@ -3098,10 +3216,12 @@ function L.sortedStages()
                 if candidate.name == key then group = candidate end
             end
             if not group then
-                group = {group = true, name = key, count = 0, seconds = 0, lp = 0, value = 0}
+                group = {group = true, name = key, count = 0, seconds = 0, lp = 0, value = 0, spends = 0}
                 list[#list + 1] = group
             end
             group.count = group.count + 1
+            group.spends = group.spends + (tonumber(stage.spends) or 0)
+            group.vocation, group.task = group.vocation or stage.vocation, group.task or stage.task
             group.seconds = group.seconds + (tonumber(stage.seconds) or 0)
             group.lp = group.lp + (tonumber(stage.lp) or 0)
             group.value = group.value + (tonumber(stage.value) or 0)
@@ -3126,6 +3246,16 @@ end
 
 -- ------------------------------------------------------------ window
 
+-- "Commerce  22 packs   0:02:33   2068 LP   12g   1 LP = 58s"
+function L.stageRowText(stage)
+    local count = tonumber(stage.spends) or 0
+    local acts = count > 0 and (fmt(count) .. " " .. L.actionWord(stage)) or ""
+    local lead = tostring(stage.name) .. (acts ~= "" and ("  " .. acts) or "")
+        .. (stage.group and ("  (" .. stage.count .. " rec.)") or "")
+    return lead .. "   " .. L.formatTime(stage.seconds) .. "   " .. fmt(tonumber(stage.lp) or 0) .. " LP   "
+        .. formatCopper(tonumber(stage.value) or 0) .. "   1 LP = " .. (tonumber(stage.perLp) and formatCopper(stage.perLp) or "-")
+end
+
 function L.refresh(force)
     if not L.win then return end
     local s = state.session
@@ -3136,17 +3266,21 @@ function L.refresh(force)
     local key = L.editingGroup and ("group:" .. L.editingGroup) or selected
     if L.shownRecord ~= key then force, L.shownRecord = true, key end
     if selected and selected.group then
+        local acts = L.actionsText(selected)
         L.stateLabel:SetText("Activity '" .. tostring(selected.name) .. "': " .. selected.count .. " records, "
-            .. (selected.spends > 0 and (selected.spends .. " actions, ") or "") .. L.formatTime(selected.seconds) .. ", LP " .. fmt(selected.lp))
+            .. (acts ~= "" and (acts .. ", ") or "") .. L.formatTime(selected.seconds) .. ", LP " .. fmt(selected.lp))
     elseif L.editing then
         local r = L.evaluate(L.editing)
+        local acts = L.actionsText(L.editing)
         L.stateLabel:SetText("Editing saved '" .. tostring(L.editing.name) .. "'  " .. shortTime(L.editing.started) .. "  "
-            .. L.formatTime(r.seconds) .. "   LP " .. fmt(r.labor) .. L.walletText(L.editing))
+            .. (acts ~= "" and (acts .. "   ") or "") .. L.formatTime(r.seconds) .. "   LP " .. fmt(r.labor) .. L.walletText(L.editing))
     elseif s then
         local r = L.evaluate(s)
         local vocations = {}
         for _, entry in ipairs(s.vocations or {}) do vocations[#vocations + 1] = entry.name .. " " .. tostring(entry.amount) end
-        L.stateLabel:SetText((state.laborOff and "Paused: '" or "Recording '") .. tostring(s.name) .. "'  " .. L.formatTime(r.seconds)
+        local acts = L.actionsText(s)
+        L.stateLabel:SetText((state.laborOff and "Paused: '" or "Recording '") .. tostring(s.name) .. "'  "
+            .. (acts ~= "" and (acts .. "   ") or "") .. L.formatTime(r.seconds)
             .. "   LP " .. fmt(r.labor) .. (#vocations > 0 and ("  (" .. table.concat(vocations, ", ") .. ")") or "") .. L.walletText(s))
     else
         L.stateLabel:SetText(state.laborOff and "Tracking is OFF." or "Waiting for labor: the next spend starts a record.")
@@ -3216,10 +3350,7 @@ function L.refresh(force)
         local stage = stages[(L.page - 1) * L.STAGE_ROWS + row]
         local widgets = L.stageRows[row]
         if stage then
-            local lead = tostring(stage.name) .. (stage.group and ("  x" .. stage.count) or "")
-            widgets.label:SetText(lead .. "   " .. L.formatTime(stage.seconds) .. "   " .. fmt(tonumber(stage.lp) or 0) .. " LP   "
-                .. formatCopper(tonumber(stage.value) or 0) .. "   1 LP = " .. (tonumber(stage.perLp) and formatCopper(stage.perLp) or "-")
-                .. "   " .. (tonumber(stage.perHour) and (formatCopper(stage.perHour) .. "/h") or "-/h"))
+            widgets.label:SetText(L.stageRowText(stage))
             widgets.remove:Show(not stage.group)
             local open = L.editing == stage or (stage.group and L.editingGroup == stage.name)
             widgets.edit:SetText(open and "Done" or (stage.group and "Items" or "Edit"))
@@ -3237,6 +3368,7 @@ function L.createWindow()
     L.win = w
     L.loadMarket()
     pcall(L.migrateClaims)
+    pcall(L.migrateTaskNames)
     L.trackBtn = makeButton(w, "al_track", "Tracking: ON", 16, 44, 120, 28, L.toggleTracking)
     L.splitBtn = makeButton(w, "al_split", "Split: auto", 142, 44, 110, 28, L.toggleSplit)
     makeButton(w, "al_new", "New record", 258, 44, 110, 28, L.newRecordClick)

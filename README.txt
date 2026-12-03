@@ -1,4 +1,4 @@
-Auction Income 1.11.0 - ArcheAge Classic addon
+Auction Income 1.11.1 - ArcheAge Classic addon
 ==============================================
 Авторы / Authors: Ako/Defou1t
 
@@ -83,6 +83,13 @@ Auction Income 1.11.0 - ArcheAge Classic addon
 - Don't track - больше не записывать занятие выбранной записи (мусорные
   действия); текущая запись при этом выбрасывается (2 клика). Track again -
   вернуть. Список отключённых виден над итогом.
+- Счётчик действий (1.11.1): в строке записи и над полями видно, сколько
+  действий в ней: "Commerce  22 packs" (сдано паков, с названиями паков -
+  "22 packs: Rokhala Aged Cheese x22"), "Alchemy  140 geodes" (жеоды),
+  "Logging  35 trees" (деревья), "Logging (bundle)  12 stumps", "Larceny (open)
+  8 opened", "Alchemy (use)  40 uses", "Fishing  15 fish", "... crafts".
+  В View: by activity - сумма по всем записям занятия.
+  Старые записи "(task 39)/(task 40)" называются "(use)", "(task 41)" - "(open)".
 - В View: by activity кнопка Items показывает все предметы занятия: сколько
   в среднем за одно действие и за 100 ОР (например шарды и поинты с жеоды).
 - Edit у сохранённой записи - открыть её для правки (Done - назад к текущей).
@@ -169,6 +176,13 @@ Fish Tracker: "Fish: On/Off" in the main window. Target a fish to see its
 action and Strength Contest buffs with timers under it (W = watch target),
 150 s countdowns for dead marked fish and your boat's Owner's Mark. Only the
 overlay position is updated every frame; buffs 10 times a second.
+
+Labor action counts (1.11.1): every labor record and its row show how many
+actions it holds - "Commerce  22 packs: Rokhala Aged Cheese x22" (packs turned
+in, with their names), "Alchemy  140 geodes", "Logging  35 trees", "Larceny
+(open)  8 opened", "Alchemy (use)  40 uses", "Fishing  15 fish"; View: by
+activity sums them. Records named "(task 39)/(task 40)" become "(use)",
+"(task 41)" becomes "(open)". "Sold an item.[pack]" is no auction sale.
 
 Regrade panel (1.11.0): "Regrade: On/Off" in the main window. Beside the
 Enchant window (regrade tab): auction prices of the item, scroll and charm in
