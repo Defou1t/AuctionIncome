@@ -1,4 +1,4 @@
-Auction Income 1.11.1 - ArcheAge Classic addon
+Auction Income 1.11.2 - ArcheAge Classic addon
 ==============================================
 Авторы / Authors: Ako/Defou1t
 
@@ -176,6 +176,11 @@ Fish Tracker: "Fish: On/Off" in the main window. Target a fish to see its
 action and Strength Contest buffs with timers under it (W = watch target),
 150 s countdowns for dead marked fish and your boat's Owner's Mark. Only the
 overlay position is updated every frame; buffs 10 times a second.
+
+1.11.2: right-click on a slot removes the item again; the 1c-a-piece fee
+for taking a mail attachment is no longer recorded as a shop purchase (the
+auction purchase waiting for that mail gets the item); a new archive never
+reuses the file of a kept one.
 
 Labor action counts (1.11.1): every labor record and its row show how many
 actions it holds - "Commerce  22 packs: Rokhala Aged Cheese x22" (packs turned

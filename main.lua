@@ -4,7 +4,7 @@ local addon = {
     name = "Auction Income",
     author = "Ako/Defou1t",
     desc = "Counts auction income and purchase spending only for the items you choose; labor calculator; fish tracker; regrade costs.",
-    version = "1.11.1"
+    version = "1.11.2"
 }
 
 -- Kept at the Addon root, outside the addon folder, so replacing the addon
@@ -61,6 +61,10 @@ C.SPEND_CLAIM_MS = 5000
 C.AUCTION_MAIL_AFTER_MS = 2000
 C.AUCTION_MAIL_BEFORE_MS = 300
 C.MAIL_ITEM_TASK = 46
+-- Taking an attachment costs 1 copper per piece (seen 2026-12-02: -2c for
+-- every 2 Blank Regrade Scrolls taken). Not a purchase.
+C.MAIL_FEE_PER_PIECE = 1
+C.MIN_AUCTION_SPEND = 100
 C.MAIL_ITEM_WINDOW_MS = 2000
 -- Auction mails expire, so a purchase not taken by then is forgotten.
 C.AUCTION_SPEND_DAYS = 30
@@ -691,9 +695,14 @@ local function makeItemSlot(parent, id, x, y, onDrop, onRightClick)
     pcall(function() F_SLOT.ApplySlotSkin(slot, slot.back, SLOT_STYLE.BAG_DEFAULT) end)
     slot:RemoveAllAnchors()
     slot:AddAnchor("TOPLEFT", parent, x, y)
+    -- An item icon button reports only left clicks until right ones are
+    -- registered (up to 1.11.1 right-click only showed the item).
+    pcall(function() slot:RegisterForClicks("LeftButton") end)
+    pcall(function() slot:RegisterForClicks("RightButton", false) end)
     slot:SetHandler("OnClick", function(self, button)
         local ok, err = pcall(function()
-            if button == "RightButton" then onRightClick() else onDrop() end
+            local kind = tostring(button or ""):lower()
+            if kind:find("right", 1, true) or kind == "rbutton" then onRightClick() else onDrop() end
         end)
         if not ok then log("Error: " .. tostring(err)) end
     end)
@@ -963,6 +972,19 @@ local function claimSpend(ms, window)
     return nil
 end
 
+-- Swallows the attachment fee so it is neither a shop purchase nor queued
+-- as an auction one.
+local function claimMailFee(ms, count)
+    for _, spend in ipairs(recentSpends) do
+        if not spend.used and math.abs(spend.ms - ms) <= C.BUY_PAIR_MS
+            and (tonumber(spend.amount) or 0) <= C.MAIL_FEE_PER_PIECE * count then
+            spend.used = true
+            return spend.amount
+        end
+    end
+    return nil
+end
+
 local function auctionSpendTotal()
     local total = newMoney()
     for _, spend in ipairs(state.auctionSpends) do moneyAdd(total, tonumber(spend.amount) or 0) end
@@ -991,7 +1013,9 @@ local function onInboxUpdate()
     if ms - lastSentMailMs <= C.BUY_PAIR_MS then return end
     for _, spend in ipairs(recentSpends) do
         local gap = ms - spend.ms
-        if not spend.used and gap <= C.AUCTION_MAIL_AFTER_MS and gap >= -C.AUCTION_MAIL_BEFORE_MS then
+        -- A few copper are attachment fees, not purchases.
+        if not spend.used and gap <= C.AUCTION_MAIL_AFTER_MS and gap >= -C.AUCTION_MAIL_BEFORE_MS
+            and (tonumber(spend.amount) or 0) >= C.MIN_AUCTION_SPEND then
             spend.used = true
             local t = spend.when
             table.insert(state.auctionSpends, {amount = fmt(spend.amount), at = t.text, day = t.day, epoch = t.epoch})
@@ -1096,13 +1120,18 @@ local function onItemAdded(args)
         return
     end
     local ms = nowMs()
-    local cost = claimSpend(ms, C.BUY_PAIR_MS)
+    -- From the mail: an auction purchase (its spend is waiting), never a
+    -- shop one; up to 1.11.1 the attachment fee (1c a piece) was taken for
+    -- the price and the real auction spend stayed queued.
+    local fromMail = task == C.MAIL_ITEM_TASK
+    if fromMail then claimMailFee(ms, count) end
+    local cost = not fromMail and claimSpend(ms, C.BUY_PAIR_MS)
     if cost then
         debugNote("BAG", "+" .. count .. " " .. tostring(item.name) .. " paired with -" .. fmt(cost) .. " just spent (shop)")
         recordBuy(item, count, cost, "shop")
         return
     end
-    if task == C.MAIL_ITEM_TASK or ms - lastMailMs <= C.MAIL_ITEM_WINDOW_MS then
+    if fromMail or ms - lastMailMs <= C.MAIL_ITEM_WINDOW_MS then
         local spend = takeAuctionSpend(item, count)
         if spend then
             recordBuy(item, count, tonumber(spend.amount), "auction",
@@ -1564,7 +1593,13 @@ local function archivePeriod()
         if isCounted(state.buyItems, buy) then bought = bought + (tonumber(buy.count) or 1) end
     end
     local from = state.periodStart ~= "" and state.periodStart or (earliestRecordTime() or t.text)
-    local file = "auction_income_archive_" .. t.day .. "_" .. (#state.archives + 1) .. ".lua"
+    -- After deletions #archives + 1 may be the number of a kept archive of
+    -- today: pick a name no listed archive uses.
+    local used = {}
+    for _, entry in ipairs(state.archives) do if entry.file then used[entry.file] = true end end
+    local number = #state.archives + 1
+    while used["auction_income_archive_" .. t.day .. "_" .. number .. ".lua"] do number = number + 1 end
+    local file = "auction_income_archive_" .. t.day .. "_" .. number .. ".lua"
     local ok, err = pcall(api.File.Write, api.File, file, {
         from = from, to = t.text, sales = closedSales, buys = state.buys, fees = state.fees,
     })

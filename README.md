@@ -66,7 +66,7 @@ Moved here from Raid & Fish Tools (now Raid Tools 1.4.0); based on Fish Track Re
 | Sale | the client's auction-sold event (item and price); the count comes from the lot |
 | Sale money | money taken from mail is matched to the pending sale (price − auction fee + deposit refund) |
 | Unsold lot | the item comes back by mail — its deposit goes to Lost fees |
-| Auction purchase | money leaves the wallet and a new mail arrives; when the tracked item is taken from that mail it gets this cost |
+| Auction purchase | money leaves the wallet and a new mail arrives; when the tracked item is taken from that mail it gets this cost (the 1c-a-piece fee for taking an attachment is ignored, 1.11.2) |
 | Vendor purchase | money leaves the wallet and the tracked item appears in the bag at the same moment |
 
 ## Limits
@@ -109,7 +109,7 @@ Moved here from Raid & Fish Tools (now Raid Tools 1.4.0); based on Fish Track Re
 
 **Панель регрейда** (1.11.0; кнопка **Regrade: On/Off**): рядом с окном улучшения — цены предмета, свитка и талисмана из слотов, золото за попытку, их сумма и цена одной попытки. Цены: своя → последняя на аукционе → средняя за 7 дней (sermeatball.com). У снаряжения одна рыночная цена на все грейды — впишите свою и нажмите **Save prices**. Таблица попыток (грейд было → стало, результат, цена) живёт, пока окно открыто.
 
-Аддон запоминает лот при выставлении (предмет, количество, залог), ловит событие продажи, сопоставляет деньги из почты с продажей, а вернувшийся непроданный лот записывает как потерянный залог. Покупка на аукционе — списание денег и новое письмо; сумма привязывается к предмету, когда вы забираете его из почты.
+Аддон запоминает лот при выставлении (предмет, количество, залог), ловит событие продажи, сопоставляет деньги из почты с продажей, а вернувшийся непроданный лот записывает как потерянный залог. Покупка на аукционе — списание денег и новое письмо; сумма привязывается к предмету, когда вы забираете его из почты. Плата 1 медяк за штуку при заборе вложения покупкой не считается (1.11.2).
 
 Ограничения: продажи, пока вас нет в игре, не видны (добавьте вручную); после обновления с версии ниже 1.5.0 один раз перезапустите игру.
 
