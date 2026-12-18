@@ -3,8 +3,8 @@ local api = require("api")
 local addon = {
     name = "Auction Income",
     author = "Ako/Defou1t",
-    desc = "Counts auction income and purchase spending only for the items you choose; labor calculator; fish tracker; regrade costs.",
-    version = "1.11.2"
+    desc = "Auction income, labor calc, fish tracker, regrades.",
+    version = "1.11.3"
 }
 
 -- Kept at the Addon root, outside the addon folder, so replacing the addon
