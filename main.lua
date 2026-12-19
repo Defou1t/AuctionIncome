@@ -4,7 +4,7 @@ local addon = {
     name = "Auction Income",
     author = "Ako/Defou1t",
     desc = "Auction income, labor calc, fish tracker, regrades.",
-    version = "1.11.3"
+    version = "1.11.4"
 }
 
 -- Kept at the Addon root, outside the addon folder, so replacing the addon
