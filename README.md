@@ -1,4 +1,4 @@
-# Auction Income
+# Auction & Labor Stats (formerly Auction Income)
 
 ArcheAge Classic addon by **Ako/Defou1t**.
 

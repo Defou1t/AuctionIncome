@@ -1,10 +1,10 @@
 local api = require("api")
 
 local addon = {
-    name = "Auction Income",
+    name = "Auction & Labor Stats",
     author = "Ako/Defou1t",
     desc = "Auction income, labor calc, fish tracker, regrades.",
-    version = "1.11.4"
+    version = "1.11.5"
 }
 
 -- Kept at the Addon root, outside the addon folder, so replacing the addon
@@ -153,7 +153,7 @@ local iconCache = {}
 -- ============================================================
 
 local function log(message)
-    pcall(function() api.Log:Info("[Auction Income] " .. tostring(message)) end)
+    pcall(function() api.Log:Info("[Auction & Labor Stats] " .. tostring(message)) end)
 end
 
 local function nowMs()
@@ -1646,7 +1646,7 @@ local function toggleFish()
 end
 
 local function createMainWindow()
-    ui.mainWin = makePaperWindow("auction_income_main" .. idSuffix, "Auction Income", C.WIN_W, C.WIN_H, "winX", "winY")
+    ui.mainWin = makePaperWindow("auction_income_main" .. idSuffix, "Auction & Labor Stats", C.WIN_W, C.WIN_H, "winX", "winY")
 
     ui.sellModeBtn = makeButton(ui.mainWin, "ai_mode_sell", "Selling", 16, 42, 120, 26, function() setMode("sell") end)
     ui.buyModeBtn = makeButton(ui.mainWin, "ai_mode_buy", "Buying", 142, 42, 120, 26, function() setMode("buy") end)

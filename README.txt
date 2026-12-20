@@ -1,5 +1,5 @@
-Auction Income 1.11.2 - ArcheAge Classic addon
-==============================================
+Auction & Labor Stats 1.11.5 (formerly Auction Income) - ArcheAge Classic addon
+=============================================================================
 Авторы / Authors: Ako/Defou1t
 
 [RU] Считает доход с продажи на аукционе ТОЛЬКО тех предметов, которые вы
